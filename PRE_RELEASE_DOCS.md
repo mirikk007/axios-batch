@@ -20,6 +20,16 @@ Do not store raw diffs or line-number-only instructions here; prefer stable sect
 
 ## Unreleased
 
+### Bounded batches
+
+- **Change:** Additive instance method `batch` in this fork.
+- **Source:** [#384](https://github.com/axios/axios/issues/384) and [BATCH.md](BATCH.md).
+- **Status:** Pending.
+- **Docs targets:** Instance API, concurrency, cancellation and TypeScript examples.
+- **Required content:** Document ordered settled results, the default limit of four, validation and cancellation before and during dispatch.
+- **Examples:** Mix URLs with configs, narrow by status, abort pending work.
+- **Notes:** Minor feature. The limit applies to pending promises, so a streaming response can continue after its slot is free.
+
 ### Agents in `AxiosError#toJSON()` snapshots
 
 - **Change:** `AxiosError#toJSON()` replaces Node agents in the config snapshot with a `[ClassName]` label instead of serializing them.

@@ -242,3 +242,21 @@ console.log(
   mergedQuery,
   invalidParamsConfig
 );
+
+async function checkBatch(options: import('axios').AxiosBatchOptions) {
+  const items = ['/first', { url: '/second' }] as const;
+  const results: import('axios').AxiosBatchResult<number>[] = await axios
+    .create()
+    .batch<number>(items, options);
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      result.value.data.toFixed();
+    } else {
+      // @ts-expect-error -- rejected results have no response value
+      result.value;
+    }
+  }
+  // @ts-expect-error -- concurrency must be numeric
+  await axios.batch(items, { concurrency: '2' });
+}
+void checkBatch;

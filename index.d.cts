@@ -205,6 +205,10 @@ declare class Axios {
     response: axios.AxiosInterceptorManager<axios.AxiosResponse>;
   };
   getUri(config?: axios.AxiosRequestConfig): string;
+  batch<T = any, D = any, P = any>(
+    requests: readonly (string | axios.AxiosRequestConfig<D, P>)[],
+    options?: axios.AxiosBatchOptions
+  ): Promise<axios.AxiosBatchResult<T, D, P>[]>;
   request<T = any, R = AxiosResponseDefault, D = any, P = any>(
     config: axios.AxiosRequestConfig<D, P>
   ): Promise<AxiosResponseResult<T, R, D, P>>;
@@ -447,6 +451,16 @@ declare namespace axios {
     /** Opt in to UTF-8 Basic auth usernames in XHR/Fetch config resolution. Defaults to false. */
     encodeBasicAuthUsername?: boolean;
   }
+
+  interface AxiosBatchOptions {
+    /** Maximum number of pending requests. Defaults to 4. */
+    concurrency?: number;
+    signal?: AbortSignal;
+  }
+
+  type AxiosBatchResult<T = any, D = any, P = any> =
+    | { status: 'fulfilled'; value: AxiosResponse<T, D, {}, P> }
+    | { status: 'rejected'; reason: unknown };
 
   interface GenericAbortSignal {
     readonly aborted: boolean;

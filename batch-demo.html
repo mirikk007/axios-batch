@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axios Batch • Очередь запросов</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5fa;color:#181b33;font:16px/1.5 system-ui,sans-serif}
+main{width:min(810px,93%);margin:5vh auto}
+header,.row,.controls,footer,label{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{font-weight:720;letter-spacing:-.5px;font-size:19px}
+header b{background:#542dd3;color:white;padding:6px 9px;border-radius:11px;margin-right:7px}
+small,footer{font-size:13px;color:#595e75;letter-spacing:0;font-weight:500}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-1.5px;line-height:1.1;margin:34px 0 10px}
+p{color:#545971;margin:0 0 24px}
+section{background:white;box-shadow:0 8px 32px #1b104908;border:1px solid #dedee9;border-radius:18px;padding:0 24px}
+.controls{flex-wrap:wrap;padding:20px 0;font-size:14px;font-weight:600}
+label{margin-right:auto}
+button,select{border:1px solid #d8d8eb;color:inherit;border-radius:10px;padding:10px 16px;font:inherit;background:white;cursor:pointer}
+#run{background:#542dd3;color:white;border-color:transparent}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+button:enabled:hover{box-shadow:0 0 0 3px #542dd329}
+.row{border-top:1px solid #ececf4;min-height:54px}
+code{font:500 14px/1.4 Consolas,monospace;width:180px}
+code b{color:#542dd3;font-size:12px}
+.track{flex:1;height:7px;border-radius:20px;background:#f0eff7;overflow:hidden}
+i{display:block;border-radius:20px;width:0;height:100%;background:currentColor}
+span{width:104px;text-align:right;font-size:13px;font-weight:600}
+.row{color:#666a80}
+.row code{color:#282940}
+.busy{color:#6237ec}.done{color:#08735d}.error{color:#b33332}.cancel{color:#85551c}
+.busy i{animation:fill var(--delay) linear forwards}
+.done i,.error i{width:100%}
+@keyframes fill{to{width:100%}}
+footer{padding:16px 0;border-top:1px solid #ececf4;flex-wrap:wrap}
+@media(max-width:550px){section{padding:0 14px}label{width:100%}code{width:133px;font-size:12px}.row{gap:4px}span{width:85px;font-size:12px}header small{font-size:11px}footer{gap:3px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><b>↗</b> Axios Batch</div><small>Локальная демоверсия</small></header>
+<h1>Очередь запросов</h1>
+<p>Измените лимит и запустите очередь. Один из восьми запросов вернёт ошибку 503. Остальные продолжат работу.</p>
+<section>
+<div class="controls">
+<label>Одновременно <select id="limit"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>8</option></select></label>
+<button id="run">Запустить</button><button id="stop" disabled>Отменить</button>
+</div>
+<div id="list"></div>
+<footer><strong id="summary" role="status">Очередь готова</strong><div id="peak">Без сетевых подключений</div></footer>
+</section>
+</main>
+<script src="./dist/axios.min.js"></script>
+<script>
+const byId = (id) => document.getElementById(id);
+const run = byId('run'), stop = byId('stop'), limit = byId('limit');
+const urls = ['/profile','/projects','/reports','/calendar','/tasks','/messages','/files','/team'];
+const delays = [1800,950,1200,1700,900,1300,1150,1400];
+const rows = urls.map((url, i) => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.style.setProperty('--delay', delays[i] + 'ms');
+  row.innerHTML = '<code><b>GET</b> ' + url + '</code><div class="track"><i></i></div><span>Ожидание</span>';
+  byId('list').append(row);
+  return row;
+});
+function show(i, state, text) {
+  rows[i].className = 'row ' + state;
+  rows[i].lastChild.textContent = text;
+}
+if (!window.axios || !axios.batch) {
+  run.disabled = true;
+  byId('summary').textContent = 'Сначала соберите проект командой npm run build';
+} else {
+  run.onclick = async () => {
+    const group = new AbortController();
+    let active = 0, peak = 0, finished = 0;
+    function update() {
+      byId('summary').textContent = 'Завершено ' + finished + ' из 8';
+      byId('peak').textContent = 'В работе ' + active + '  ·  Максимум ' + peak;
+    }
+    const client = axios.create({
+      adapter(config) {
+        const i = urls.indexOf(config.url);
+        show(i, 'busy', 'В работе');
+        peak = Math.max(peak, ++active);
+        update();
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            if (i === 2) {
+              show(i, 'error', '503 Ошибка');
+              reject(new axios.AxiosError('503', 'ERR_BAD_RESPONSE', config));
+            } else {
+              show(i, 'done', '200 OK');
+              resolve({ config, data: config.url, status: 200, headers: {} });
+            }
+          }, delays[i]);
+          config.signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new axios.CanceledError());
+          }, { once: true });
+        }).finally(() => { active--; finished++; update(); });
+      }
+    });
+    rows.forEach((_, i) => show(i, '', 'Ожидание'));
+    run.disabled = limit.disabled = true;
+    stop.disabled = false;
+    stop.onclick = () => group.abort();
+    try {
+      const results = await client.batch(urls, { concurrency: Number(limit.value), signal: group.signal });
+      let ok = 0, canceled = 0;
+      results.forEach((result, i) => {
+        if (result.status === 'fulfilled') ok++;
+        else if (axios.isCancel(result.reason)) {
+          show(i, 'cancel', 'Отменён');
+          canceled++;
+        }
+      });
+      byId('summary').textContent = 'Успешно ' + ok + '  ·  Ошибок ' + (results.length - ok - canceled) + '  ·  Отменено ' + canceled;
+    } finally {
+      stop.disabled = true;
+      stop.onclick = null;
+      run.disabled = limit.disabled = false;
+    }
+  };
+}
+</script>
+</body>
+</html>

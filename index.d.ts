@@ -315,6 +315,16 @@ export interface TransitionalOptions {
   encodeBasicAuthUsername?: boolean;
 }
 
+export interface AxiosBatchOptions {
+  /** Maximum number of pending requests. Defaults to 4. */
+  concurrency?: number;
+  signal?: AbortSignal;
+}
+
+export type AxiosBatchResult<T = any, D = any, P = any> =
+  | { status: 'fulfilled'; value: AxiosResponse<T, D, {}, P> }
+  | { status: 'rejected'; reason: unknown };
+
 export interface GenericAbortSignal {
   readonly aborted: boolean;
   onabort?: ((...args: any) => any) | null;
@@ -686,6 +696,10 @@ export class Axios {
     response: AxiosInterceptorManager<AxiosResponse>;
   };
   getUri(config?: AxiosRequestConfig): string;
+  batch<T = any, D = any, P = any>(
+    requests: readonly (string | AxiosRequestConfig<D, P>)[],
+    options?: AxiosBatchOptions
+  ): Promise<AxiosBatchResult<T, D, P>[]>;
   request<T = any, R = AxiosResponseDefault, D = any, P = any>(
     config: AxiosRequestConfig<D, P>
   ): Promise<AxiosResponseResult<T, R, D, P>>;
